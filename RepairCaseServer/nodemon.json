@@ -1,0 +1,6 @@
+{
+  "watch": ["app.js", "routes/**/*.js", "config/**/*.js", "bin/www"],
+  "ext": "js,json",
+  "ignore": ["node_modules/**", "public/**", "database.sqlite"],
+  "exec": "node bin/www"
+}

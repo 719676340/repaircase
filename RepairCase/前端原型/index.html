@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>维修缺陷案例库</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 主内容区域 -->
+        <main class="main-content">
+            <!-- 首页内容 -->
+            <div class="page home-page">
+                <!-- 顶部搜索栏 -->
+                <div class="search-bar">
+                    <div class="search-input">
+                        <input type="text" placeholder="3D建模查询">
+                        <div class="search-buttons">
+                            <button class="model-type">模型类型</button>
+                            <button class="history">历史</button>
+                            <button class="filter">筛选</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3D建模展示区 -->
+                <div class="model-display">
+                    <div class="model-box">3D建模</div>
+                </div>
+
+                <!-- 轮播图区域 -->
+                <div class="carousel">
+                    carousel
+                </div>
+
+                <!-- 其他内容区域 -->
+                <div class="other-content">
+                    <div class="content-item">
+                        <div class="item-icon"></div>
+                        <div class="item-text">xxxxxxxx</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 新增页面 -->
+            <div class="page add-page">
+                <!-- 3D建模展示区 -->
+                <div class="model-display">
+                    <div class="model-box">3D建模</div>
+                </div>
+
+                <!-- 表单区域 -->
+                <div class="form-container">
+                    <div class="form-group">
+                        <label>类型</label>
+                        <select>
+                            <option value="">请选择类型</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>机台号</label>
+                        <select>
+                            <option value="">请选择机台号</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>机型</label>
+                        <select>
+                            <option value="">请选择机型</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>产品缺陷</label>
+                        <input type="text" placeholder="请输入产品缺陷">
+                    </div>
+
+                    <div class="form-group">
+                        <label>机械故障位置</label>
+                        <input type="text" placeholder="请输入机械故障位置">
+                    </div>
+
+                    <div class="form-group">
+                        <label>原因</label>
+                        <input type="text" placeholder="请输入原因">
+                    </div>
+
+                    <div class="form-group">
+                        <label>解决方法</label>
+                        <input type="text" placeholder="请输入解决方法">
+                    </div>
+
+                    <div class="form-group">
+                        <label>产品缺陷图</label>
+                        <div class="image-upload-grid">
+                            <div class="image-upload-item">
+                                <div class="upload-placeholder">+</div>
+                            </div>
+                            <div class="image-upload-item">
+                                <div class="upload-placeholder">+</div>
+                            </div>
+                            <div class="image-upload-item">
+                                <div class="upload-placeholder">+</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button class="save-btn">保存</button>
+                        <button class="submit-btn">提交</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 详情页面 -->
+            <div class="page detail-page">
+                <div class="model-display">
+                    <div class="model-box">3D建模</div>
+                </div>
+                <div class="form-container">
+                    <div class="form-group">
+                        <label>类型</label>
+                        <select disabled><option>类型A</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>机台号</label>
+                        <select disabled><option>001</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>机型</label>
+                        <select disabled><option>机型X</option></select>
+                    </div>
+                    <div class="form-group">
+                        <label>产品缺陷</label>
+                        <input type="text" value="缺陷描述" disabled>
+                    </div>
+                    <div class="form-group">
+                        <label>机械故障位置</label>
+                        <input type="text" value="位置描述" disabled>
+                    </div>
+                    <div class="form-group">
+                        <label>原因</label>
+                        <input type="text" value="原因描述" disabled>
+                    </div>
+                    <div class="form-group">
+                        <label>解决方法</label>
+                        <input type="text" value="解决方法描述" disabled>
+                    </div>
+                    <div class="form-group">
+                        <label>产品缺陷图</label>
+                        <div class="image-upload-grid">
+                            <div class="image-upload-item"><img src="#" alt="缺陷图1" style="width:100%;height:100%;object-fit:cover;"></div>
+                            <div class="image-upload-item"><img src="#" alt="缺陷图2" style="width:100%;height:100%;object-fit:cover;"></div>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="edit-btn">修改</button>
+                        <button class="delete-btn">删除</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 个人中心页面 -->
+            <div class="page profile-page">
+                <div class="profile-header">
+                    <div class="profile-avatar"></div>
+                    <div class="profile-info">
+                        <div class="profile-name">姓名</div>
+                        <div class="profile-role">角色</div>
+                    </div>
+                </div>
+                <div class="profile-menu">
+                    <div class="profile-menu-item">xxxxxxxx <span>&gt;</span></div>
+                    <div class="profile-menu-item">xxxxxxxx <span>&gt;</span></div>
+                    <div class="profile-menu-item">xxxxxxxx <span>&gt;</span></div>
+                </div>
+            </div>
+
+            <!-- 筛选弹窗 -->
+            <div class="filter-modal" style="display: none;">
+                <div class="filter-content">
+                    <div class="filter-item">
+                        <label>类型</label>
+                        <select>
+                            <option>类型</option>
+                        </select>
+                    </div>
+                    <div class="filter-item">
+                        <label>机台号</label>
+                        <select>
+                            <option>机台号</option>
+                        </select>
+                    </div>
+                    <div class="filter-buttons">
+                        <button class="clear-btn">清空选择</button>
+                        <button class="confirm-btn">确定</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 底部导航栏 -->
+        <nav class="bottom-nav">
+            <a href="#" class="nav-item active" data-page="home-page">
+                <i class="nav-icon home"></i>
+                <span>首页</span>
+            </a>
+            <a href="#" class="nav-item" data-page="add-page">
+                <i class="nav-icon add"></i>
+                <span>新增</span>
+            </a>
+            <a href="#" class="nav-item" data-page="profile-page">
+                <i class="nav-icon profile"></i>
+                <span>个人中心</span>
+            </a>
+        </nav>
+    </div>
+
+    <script>
+        // 页面切换功能
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', function(e) {
+                e.preventDefault();
+                // 隐藏所有页面
+                document.querySelectorAll('.page').forEach(page => {
+                    page.style.display = 'none';
+                });
+                // 移除所有导航项的active类
+                document.querySelectorAll('.nav-item').forEach(nav => {
+                    nav.classList.remove('active');
+                });
+                // 添加当前导航项的active类
+                this.classList.add('active');
+                // 显示对应的页面
+                const pageClass = this.getAttribute('data-page');
+                if (pageClass) {
+                    document.querySelector('.' + pageClass).style.display = 'block';
+                }
+            });
+        });
+        // 初始化显示首页
+        document.querySelectorAll('.page').forEach(page => page.style.display = 'none');
+        document.querySelector('.home-page').style.display = 'block';
+    </script>
+</body>
+</html> 

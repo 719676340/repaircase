@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>香烟烟包3D建模</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- 引入 Vue 3 CDN -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <!-- 引入 three.js CDN -->
+  <script src="https://unpkg.com/three@0.152.2/build/three.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      background: #f5f5f5;
+    }
+    #app {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cigarette-box-container {
+      width: 90vw;
+      max-width: 400px;
+      aspect-ratio: 5/3;
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+      overflow: hidden;
+      position: relative;
+    }
+    .three-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: transparent;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <cigarette-box></cigarette-box>
+    <!-- 恢复初始视角按钮 -->
+    <button id="resetViewBtn" style="position:absolute;top:20px;right:20px;z-index:10;padding:8px 16px;font-size:16px;">恢复初始视角</button>
+  </div>
+
+  <script type="text/x-template" id="cigarette-box-template">
+    <div class="cigarette-box-container">
+      <canvas ref="threeCanvas" class="three-canvas"></canvas>
+    </div>
+  </script>
+
+  <script>
+    // ========== 1. 组件注册和Vue响应式 ========== //
+    // 引入Vue的ref、生命周期钩子
+    const { ref, onMounted, onBeforeUnmount } = Vue;
+
+    // 注册 cigarette-box 组件
+    const CigaretteBox = {
+      template: '#cigarette-box-template',
+      setup() {
+        // threeCanvas用于获取canvas DOM引用
+        const threeCanvas = ref(null);
+        // three.js相关对象声明
+        let renderer = null, scene = null, camera = null, raycaster = null, mouse = null, animationId = null;
+        // 拖拽交互相关变量
+        let isDragging = false;
+        let lastX = 0, lastY = 0;
+        let targetRotationX = 0, targetRotationY = 0;
+        // 盒身、盖子、组合体对象
+        let boxBody = null, boxLid = null, boxTab = null;
+        let boxGroup = null;
+
+        // 烟包每个面的名称（只保留盒身和盖子）
+        const faceNames = [
+          '盒身后面','盒身右侧', '盒身前面','盒身左侧', '盒身顶面', '盒身底面' ,
+          '盖子后侧', '盖子右侧', '盖子前面', '盖子左面', '盖子顶面', '盖子底面'
+        ];
+        // 这部分的名字有点问题，后面需要手动调整
+        // ========== 2. 自定义梯形棱柱几何体函数 ========== //
+        /**
+         * 创建烟包盖子几何体（左右侧为梯形）
+         * @param {number} width 宽度
+         * @param {number} heightForward 前部高度
+         * @param {number} heightback 后部高度
+         * @param {number} depth 厚度
+         * @returns {THREE.BufferGeometry}
+         */
+        function createLidGeometry(width, heightForward, heightback,depth) {
+          // 计算顶面、底面宽度的一半和高度、厚度的一半
+          const hw = width/ 2, hhForward = heightForward -heightback / 2, hhback = heightback / 2, hd = depth / 2;
+          
+          // 8个顶点：上面4点（上窄），下面4点（下宽）
+          const vertices = new Float32Array([
+            -hw, +hhback, -hd, // 0 左前上
+            hw, +hhback, -hd, // 1 右前上
+            hw, +hhback,  hd, // 2 右后上
+            -hw, +hhback,  hd, // 3 左后上
+            -hw, -hhback, -hd, // 4 左前下
+            hw, -hhback, -hd, // 5 右前下
+            hw, -hhForward,  hd, // 6 右后下
+            -hw, -hhForward,  hd  // 7 左后下
+          ]);
+          // 12个三角面，定义每个面的顶点索引
+          const indices = [
+            0,1,5, 0,5,4, // 前
+            1,2,6, 1,6,5, // 右
+            2,3,7, 2,7,6, // 后
+            3,0,4, 3,4,7, // 左
+            0,3,2, 0,2,1, // 顶
+            4,5,6, 4,6,7  // 底
+          ];
+          // 创建BufferGeometry并设置顶点和面
+          const geometry = new THREE.BufferGeometry();
+          geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+          geometry.setIndex(indices);
+          geometry.computeVertexNormals(); // 自动计算法线，便于光照
+          return geometry;
+        }
+
+        /**
+         * 创建烟包盖子几何体（左右侧为梯形）
+         * @param {number} width 宽度
+         * @param {number} heightForward 前部高度
+         * @param {number} heightback 后部高度
+         * @param {number} depth 厚度
+         * @returns {THREE.BufferGeometry}
+         */
+         function createBodyGeometry(width, heightForward, heightback,depth) {
+          // 计算顶面、底面宽度的一半和高度、厚度的一半
+          const hw = width/ 2, hhForward = heightForward / 2, hhback = heightback - heightForward/ 2, hd = depth / 2;
+          
+          // 8个顶点：上面4点（上窄），下面4点（下宽）
+          const vertices = new Float32Array([
+            -hw, +hhback, -hd, // 0 左前上
+            hw, +hhback, -hd, // 1 右前上
+            hw, +hhForward,  hd, // 2 右后上
+            -hw, +hhForward,  hd, // 3 左后上
+            -hw, -hhForward, -hd, // 4 左前下
+            hw, -hhForward, -hd, // 5 右前下
+            hw, -hhForward,  hd, // 6 右后下
+            -hw, -hhForward,  hd  // 7 左后下
+          ]);
+          // 12个三角面，定义每个面的顶点索引
+          const indices = [
+            0,1,5, 0,5,4, // 前
+            1,2,6, 1,6,5, // 右
+            2,3,7, 2,7,6, // 后
+            3,0,4, 3,4,7, // 左
+            0,3,2, 0,2,1, // 顶
+            4,5,6, 4,6,7  // 底
+          ];
+          // 创建BufferGeometry并设置顶点和面
+          const geometry = new THREE.BufferGeometry();
+          geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+          geometry.setIndex(indices);
+          geometry.computeVertexNormals(); // 自动计算法线，便于光照
+          return geometry;
+        }
+        // ========== 3. 参数区 ========== //
+        // 盖子参数
+        const lidWidth = 52;   // 盒身顶部宽度（mm）
+        const lidHeightForward = 26;     // 盒身前部高度
+        const lidHeightback = 12;     // 盒身后部高度
+        const lidDepth = 22;      // 盒身厚度
+
+        // 盒身参数
+        const bodyWidth = 54;   // 盒身顶部宽度（mm）
+        const bodyHeightForward = 61;     // 盒身前部高度
+        const bodyHeightback = 75;     // 盒身后部高度
+        const bodyDepth = 22;      // 盒身厚度
+
+
+        // ========== 4. 材质区 ========== //
+        // 盖子每个面用不同颜色区分
+        const lidMaterials = [
+          new THREE.MeshBasicMaterial({ color: 0xff0000 }), // 右 红
+          new THREE.MeshBasicMaterial({ color: 0x00ff00 }), // 左 绿
+          new THREE.MeshBasicMaterial({ color: 0x0000ff }), // 顶 蓝
+          new THREE.MeshBasicMaterial({ color: 0xffff00 }), // 底 黄
+          new THREE.MeshBasicMaterial({ color: 0x800080 }), // 前 紫
+          new THREE.MeshBasicMaterial({ color: 0x00ffff })  // 后 青
+        ];
+        // 盒身每个面用不同颜色区分
+        const bodyMaterials = [
+        //   new THREE.MeshBasicMaterial({ color: 0xff0000 }), // 右 红
+          new THREE.MeshBasicMaterial({ color: 0x00ff00 }), // 左 绿
+          new THREE.MeshBasicMaterial({ color: 0x0000ff }), // 顶 蓝
+          new THREE.MeshBasicMaterial({ color: 0xffff00 }), // 底 黄
+          new THREE.MeshBasicMaterial({ color: 0x800080 }), // 前 紫
+          new THREE.MeshBasicMaterial({ color: 0x00ffff }), // 后 青
+          new THREE.MeshBasicMaterial({ color: 0xff0000 })
+        ];
+
+        // ========== 5. three.js 场景初始化 ========== //
+        function initThree() {
+          // 创建场景
+          scene = new THREE.Scene();
+          // 创建相机（透视投影）
+          camera = new THREE.PerspectiveCamera(
+            60, // 视场角
+            threeCanvas.value.clientWidth / threeCanvas.value.clientHeight, // 宽高比
+            1, // 近裁剪面
+            1000 // 远裁剪面
+          );
+          camera.position.set(0, 0, 200); // 相机放在z轴正方向
+          // 创建渲染器，绑定到canvas
+          renderer = new THREE.WebGLRenderer({ canvas: threeCanvas.value, alpha: true, antialias: true });
+          renderer.setClearColor(0x000000, 0); // 背景透明
+          renderer.setPixelRatio(window.devicePixelRatio);
+          renderer.setSize(threeCanvas.value.clientWidth, threeCanvas.value.clientHeight, false);
+
+          // 盒盖建模
+          const lidGeometry = createLidGeometry(lidWidth, lidHeightForward, lidHeightback, lidDepth);
+          // 设置每个面分配不同材质
+          lidGeometry.clearGroups();
+          for (let i = 0; i < 6; i++) {
+            lidGeometry.addGroup(i * 6, 6, i); // 每个面2个三角形=6个索引
+          }
+          boxLid = new THREE.Mesh(lidGeometry, lidMaterials); // 用材质数组
+          boxLid.position.y = (lidHeightback / 2)+1; // 盒身整体下移一半盖子高度
+          
+          // 盒身建模
+          const bodyGeometry = createBodyGeometry(bodyWidth, bodyHeightForward, bodyHeightback, bodyDepth);
+          // 设置每个面分配不同材质
+          bodyGeometry.clearGroups();
+          for (let i = 0; i < 6; i++) {
+            bodyGeometry.addGroup(i * 6, 6, i); // 每个面2个三角形=6个索引
+          }
+          boxBody = new THREE.Mesh(bodyGeometry, bodyMaterials); // 用材质数组
+          boxBody.position.y = -bodyHeightback+(bodyHeightForward / 2); // 盒身整体下移一半盖子高度        
+        
+        
+        // 组合体
+          boxGroup = new THREE.Group();
+          boxGroup.add(boxBody);
+          boxGroup.add(boxLid);
+          scene.add(boxGroup);
+          // 射线拾取相关
+          raycaster = new THREE.Raycaster();
+          mouse = new THREE.Vector2();
+        }
+
+        // ========== 6. 渲染循环 ========== //
+        function animate() {
+          animationId = requestAnimationFrame(animate); // 循环调用自身
+          if (!renderer) return;
+          // 根据拖拽交互设置的旋转角度旋转整个烟包组
+          boxGroup.rotation.y = targetRotationY;
+          boxGroup.rotation.x = targetRotationX;
+          renderer.render(scene, camera); // 渲染场景
+        }
+
+        // ========== 7. 拖拽旋转交互 ========== //
+        // 鼠标/触摸按下时记录初始位置
+        function onPointerDown(event) {
+          isDragging = true;
+          if (event.touches && event.touches.length > 0) {
+            lastX = event.touches[0].clientX;
+            lastY = event.touches[0].clientY;
+          } else {
+            lastX = event.clientX;
+            lastY = event.clientY;
+          }
+        }
+        // 鼠标/触摸移动时计算旋转增量
+        function onPointerMove(event) {
+          if (!isDragging) return;
+          let x, y;
+          if (event.touches && event.touches.length > 0) {
+            x = event.touches[0].clientX;
+            y = event.touches[0].clientY;
+          } else {
+            x = event.clientX;
+            y = event.clientY;
+          }
+          const deltaX = x - lastX;
+          const deltaY = y - lastY;
+          lastX = x;
+          lastY = y;
+          targetRotationY += deltaX * 0.01; // 水平拖动控制y轴旋转
+          targetRotationX += deltaY * 0.01; // 垂直拖动控制x轴旋转
+          // 限制x轴旋转范围，防止翻转
+          targetRotationX = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, targetRotationX));
+        }
+        // 鼠标/触摸松开时结束拖拽
+        function onPointerUp() {
+          isDragging = false;
+        }
+
+        // ========== 8. 点击交互（射线拾取） ========== //
+        function onCanvasClick(event) {
+          if (isDragging) return; // 拖拽时不触发点击
+          const rect = threeCanvas.value.getBoundingClientRect();
+          let x, y;
+          if (event.touches && event.touches.length > 0) {
+            x = event.touches[0].clientX;
+            y = event.touches[0].clientY;
+          } else {
+            x = event.clientX;
+            y = event.clientY;
+          }
+          // 归一化屏幕坐标到three.js标准坐标系
+          mouse.x = ((x - rect.left) / rect.width) * 2 - 1;
+          mouse.y = -((y - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(mouse, camera);
+          // 先检测盒身
+          let intersects = raycaster.intersectObject(boxBody);
+          if (intersects.length > 0) {
+            const faceIndex = Math.floor(intersects[0].faceIndex / 2);
+            alert(`你点击了${faceNames[faceIndex]}！`);
+            return;
+          }
+          // 再检测盖子
+          intersects = raycaster.intersectObject(boxLid);
+          if (intersects.length > 0) {
+            const faceIndex = Math.floor(intersects[0].faceIndex / 2) + 6;
+            alert(`你点击了${faceNames[faceIndex]}！`);
+            return;
+          }
+        }
+
+        // ========== 9. 保证canvas尺寸自适应容器 ========== //
+        function resizeRenderer() {
+          if (!renderer || !threeCanvas.value) return;
+          const width = threeCanvas.value.clientWidth;
+          const height = threeCanvas.value.clientHeight;
+          if (renderer.domElement.width !== width || renderer.domElement.height !== height) {
+            renderer.setSize(width, height, false);
+            camera.aspect = width / height;
+            camera.updateProjectionMatrix();
+          }
+        }
+
+        // ========== 10. Vue生命周期钩子 ========== //
+        onMounted(() => {
+          // 初始化canvas尺寸
+          threeCanvas.value.width = threeCanvas.value.clientWidth;
+          threeCanvas.value.height = threeCanvas.value.clientHeight;
+          // 初始化three.js场景
+          initThree();
+          // 启动渲染循环
+          animate();
+          // 监听窗口尺寸变化
+          window.addEventListener('resize', resizeRenderer);
+          // 绑定拖拽事件
+          threeCanvas.value.addEventListener('mousedown', onPointerDown);
+          threeCanvas.value.addEventListener('mousemove', onPointerMove);
+          window.addEventListener('mouseup', onPointerUp);
+          threeCanvas.value.addEventListener('touchstart', onPointerDown);
+          threeCanvas.value.addEventListener('touchmove', onPointerMove);
+          window.addEventListener('touchend', onPointerUp);
+          // 绑定点击事件
+          threeCanvas.value.addEventListener('click', onCanvasClick);
+          threeCanvas.value.addEventListener('touchend', onCanvasClick);
+          // 绑定"恢复初始视角"按钮事件
+          const resetBtn = document.getElementById('resetViewBtn');
+          if (resetBtn) {
+            resetBtn.addEventListener('click', () => {
+              // 恢复旋转角度
+              targetRotationX = 0;
+              targetRotationY = 0;
+              // 恢复相机位置（如有需要可重置）
+              if (camera) {
+                camera.position.set(0, 0, 200);
+                camera.lookAt(0, 0, 0);
+              }
+            });
+          }
+        });
+
+        onBeforeUnmount(() => {
+          // 组件卸载时清理资源和事件
+          cancelAnimationFrame(animationId);
+          if (renderer) renderer.dispose();
+          window.removeEventListener('resize', resizeRenderer);
+          threeCanvas.value.removeEventListener('mousedown', onPointerDown);
+          threeCanvas.value.removeEventListener('mousemove', onPointerMove);
+          window.removeEventListener('mouseup', onPointerUp);
+          threeCanvas.value.removeEventListener('touchstart', onPointerDown);
+          threeCanvas.value.removeEventListener('touchmove', onPointerMove);
+          window.removeEventListener('touchend', onPointerUp);
+          threeCanvas.value.removeEventListener('click', onCanvasClick);
+          threeCanvas.value.removeEventListener('touchend', onCanvasClick);
+          // 移除按钮事件监听
+          const resetBtn = document.getElementById('resetViewBtn');
+          if (resetBtn) {
+            resetBtn.replaceWith(resetBtn.cloneNode(true)); // 简单移除所有事件
+          }
+        });
+        // 返回canvas引用，供模板绑定
+        return { threeCanvas };
+      }
+    };
+
+    // ========== 11. 创建Vue应用并挂载 ========== //
+    Vue.createApp({
+      components: { CigaretteBox }
+    }).mount('#app');
+  </script>
+</body>
+</html> 
