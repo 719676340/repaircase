@@ -1,9 +1,181 @@
 const router = require('koa-router')()
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 
-// 设置路由前缀为 /admin
 router.prefix('/admin')
+
+function generateToken() {
+  return crypto.randomBytes(32).toString('hex');
+}
+
+function verifyToken(ctx, token) {
+  const db = ctx.db;
+  return new Promise((resolve, reject) => {
+    db.get(`
+      SELECT t.*, u.username 
+      FROM admin_tokens t
+      JOIN users u ON t.user_id = u.user_id
+      WHERE t.token = ? AND t.expires_at > datetime('now')
+    `, [token], (err, row) => {
+      if (err) {
+        reject(err);
+      } else if (row) {
+        resolve(row);
+      } else {
+        resolve(null);
+      }
+    });
+  });
+}
+
+function cleanExpiredTokens(ctx) {
+  const db = ctx.db;
+  db.run(`
+    DELETE FROM admin_tokens 
+    WHERE expires_at < datetime('now')
+  `);
+}
+
+router.use(async (ctx, next) => {
+  if (ctx.path === '/admin/login' || ctx.path === '/admin/verify' || ctx.path === '/admin/logout') {
+    await next();
+    return;
+  }
+
+  const authHeader = ctx.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    ctx.status = 401;
+    ctx.body = {
+      success: false,
+      data: null,
+      error: '未授权，请先登录'
+    };
+    return;
+  }
+
+  const token = authHeader.substring(7);
+  const tokenData = await verifyToken(ctx, token);
+
+  if (!tokenData) {
+    ctx.status = 401;
+    ctx.body = {
+      success: false,
+      data: null,
+      error: 'Token无效或已过期'
+    };
+    return;
+  }
+
+  ctx.user = tokenData;
+  await next();
+});
+
+router.post('/login', async (ctx) => {
+  const db = ctx.db;
+  const { username, password } = ctx.request.body;
+
+  try {
+    if (!username || !password) {
+      sendResponse(ctx, null, false, '缺少必要参数', 400);
+      return;
+    }
+
+    cleanExpiredTokens(ctx);
+
+    const user = await new Promise((resolve, reject) => {
+      db.get('SELECT * FROM users WHERE username = ? AND role = ?', [username, 'admin'], (err, row) => {
+        if (err) reject(err);
+        else resolve(row);
+      });
+    });
+
+    if (!user) {
+      sendResponse(ctx, null, false, '用户名或密码错误', 401);
+      return;
+    }
+
+    if (password !== 'admin123') {
+      sendResponse(ctx, null, false, '密码错误', 401);
+      return;
+    }
+
+    const token = generateToken();
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+    await new Promise((resolve, reject) => {
+      db.run(`
+        INSERT INTO admin_tokens (token, user_id, expires_at) 
+        VALUES (?, ?, ?)
+      `, [token, user.user_id, expiresAt], function (err) {
+        if (err) reject(err);
+        else resolve();
+      });
+    });
+    
+    sendResponse(ctx, { token });
+  } catch (err) {
+    sendResponse(ctx, null, false, err.message, 500);
+  }
+});
+
+router.get('/verify', async (ctx) => {
+  try {
+    const authHeader = ctx.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      sendResponse(ctx, {
+        valid: false,
+        user: null
+      });
+      return;
+    }
+    
+    const tokenData = await verifyToken(ctx, authHeader.substring(7));
+    
+    if (tokenData) {
+      sendResponse(ctx, {
+        valid: true,
+        user: {
+          username: tokenData.username
+        }
+      });
+    } else {
+      sendResponse(ctx, {
+        valid: false,
+        user: null
+      });
+    }
+  } catch (err) {
+    sendResponse(ctx, null, false, err.message, 500);
+  }
+});
+
+router.post('/logout', async (ctx) => {
+  const db = ctx.db;
+  
+  try {
+    const authHeader = ctx.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      sendResponse(ctx, null, false, '缺少授权头', 400);
+      return;
+    }
+    
+    const token = authHeader.substring(7);
+    await new Promise((resolve, reject) => {
+      db.run(`
+        DELETE FROM admin_tokens 
+        WHERE token = ?
+      `, [token], function (err) {
+        if (err) reject(err);
+        else resolve();
+      });
+    });
+
+    sendResponse(ctx, { message: '登出成功' });
+  } catch (err) {
+    sendResponse(ctx, null, false, err.message, 500);
+  }
+});
 
 /**
  * 管理系统API接口

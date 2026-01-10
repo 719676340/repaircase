@@ -193,6 +193,8 @@ function createTables() {
     // === 初始化数据 ===
     // 1. 初始化超级管理员用户
     db.run(`INSERT OR IGNORE INTO users (username, role) VALUES ('08205', 'super_admin');`);
+    // 2. 初始化管理员用户（用于后台管理系统登录）
+    db.run(`INSERT OR IGNORE INTO users (username, role) VALUES ('admin', 'admin');`);
 
     // 2. 初始化产品牌号
     db.run(`INSERT OR IGNORE INTO product_brands (brand_name) VALUES ('真龙（海韵）2301');`);
